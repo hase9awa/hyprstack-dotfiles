@@ -61,6 +61,16 @@ class PolicyTests(unittest.TestCase):
         self.client["workspace"] = {"id": 2}
         self.assertEqual(guard.desktop_outputs(self.monitors, [self.client]), {"DP-1"})
 
+    def test_messenger_photo_viewers_remain_protected_through_fullscreen(self):
+        for app in ("com.ayugram.desktop", "AyugramDesktop", "ayugram",
+                    "org.telegram.desktop", "TelegramDesktop", "telegram-desktop"):
+            for mode in (0, 1, 2, 3):
+                with self.subTest(app=app, fullscreen=mode):
+                    self.client.update(fullscreen=mode, **{"class":app})
+                    self.assertEqual(guard.desktop_outputs(self.monitors, [self.client]), {"DP-1"})
+        self.client.update(fullscreen=2, **{"class":"steam_app_123"})
+        self.assertEqual(guard.desktop_outputs(self.monitors, [self.client]), set())
+
     def test_fullscreen_on_visible_special_workspace_pauses(self):
         self.monitors[1]["specialWorkspace"]["id"] = -98
         self.client.update(fullscreen=2, workspace={"id": -98})

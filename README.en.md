@@ -3,9 +3,9 @@
 # Hyprstack dotfiles
 
 My [Hyprstack](https://github.com/hase9awa/hyprstack-shell) configuration for
-CachyOS, Hyprland 0.57.1 and an NVIDIA RTX 3060 Ti.
+CachyOS, Hyprland 0.57.2 and an NVIDIA RTX 3060 Ti.
 
-Snapshot updated on **2026-11-10** for **Hyprstack 1.4.7**.
+Snapshot updated on **2026-11-21** for **Hyprstack 1.5.2**.
 
 | Display | Mode | Autostart |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ icons are available after login.
 
 ## Restore
 
-Install the [base shell](https://github.com/hase9awa/hyprstack-shell) **1.4.7** or newer
+Install the [base shell](https://github.com/hase9awa/hyprstack-shell) **1.5.2** or newer
 and applications first. Package versions are listed in
 [packages/versions.txt](packages/versions.txt); the active local Quickshell version
 is recorded in [packages/runtime.txt](packages/runtime.txt).
@@ -77,6 +77,30 @@ Studio Mic applications and audio plugins are installed separately.
 The local Quickshell build and compiled HDR plugin are excluded. The tray
 discovery patch and Quickshell build notes are available in the
 [base repository](https://github.com/hase9awa/hyprstack-shell/blob/main/MAINTENANCE.md#диагностика).
+
+## HyprFM and Downloads
+
+Win+E opens the local HyprFM build. HyprFM and the Hyprstack file dialog show
+files and folders in Downloads together in modification date order. The
+snapshot saves settings for both `~/Downloads` and `/mnt/HDD/Downloads`.
+
+After copying the dotfiles, install the HyprFM package for the themes and
+resources in `/usr/share/hyprfm`. Build the local version with the folder
+sorting patch. The built-in terminal requires Zig 0.17.
+
+```bash
+git clone --recurse-submodules https://github.com/soyeb-jim285/hyprfm.git
+git -C hyprfm checkout --detach 21dcdc35bcac0b3b98eb5e547dc5344b6afed973
+git -C hyprfm submodule update --init --recursive
+git -C hyprfm apply "$HOME/.local/share/hyprfm-local/folder-sort.patch"
+cmake -S hyprfm -B hyprfm/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHYPRFM_TERMINAL=ON
+cmake --build hyprfm/build --target hyprfm --parallel 2
+hyprfm_local="$HOME/.local/share/hyprfm-local"
+install -Dm755 hyprfm/build/src/hyprfm "$hyprfm_local/bin/hyprfm"
+mkdir -p "$HOME/.local/bin" "$hyprfm_local/share"
+ln -sfn ../share/hyprfm-local/bin/hyprfm "$HOME/.local/bin/hyprfm"
+ln -sfn /usr/share/hyprfm "$hyprfm_local/share/hyprfm"
+```
 
 ## Licences
 

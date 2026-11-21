@@ -3,7 +3,7 @@ return {
     terminal = "kitty",
     browser = "firefox",
     editor = "codium",
-    fileExplorer = "thunar",
+    fileExplorer = '"$HOME/.local/bin/hyprfm"',
     audioSettings = "pwvucontrol",
     cursorTheme = "Adwaita",
     cursorSize = 24,

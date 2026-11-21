@@ -23,8 +23,9 @@ x-scheme-handler/http=org.chromium.Thorium.desktop;thorium-browser-avx2.desktop;
 x-scheme-handler/https=org.chromium.Thorium.desktop;thorium-browser-avx2.desktop;
 x-scheme-handler/tg=userapp-AyuGram Desktop-ZF0ZT3.desktop;
 x-scheme-handler/tonsite=userapp-AyuGram Desktop-9RILT3.desktop;
-video/mp4=org.kde.haruna.desktop;
+video/mp4=org.kde.haruna.desktop;mpv.desktop;
 image/png=org.kde.gwenview.desktop;
+video/matroska=mpv.desktop;org.kde.haruna.desktop;
 
 [Default Applications]
 application/json=nvim.desktop;
@@ -59,3 +60,4 @@ application/vnd.ms-3mfdocument=OrcaSlicer.desktop
 application/vnd.ms-package.3dmanufacturing-3dmodel+xml=OrcaSlicer.desktop
 application/prs.wavefront-obj=OrcaSlicer.desktop
 application/x-amf=OrcaSlicer.desktop
+video/matroska=org.kde.haruna.desktop

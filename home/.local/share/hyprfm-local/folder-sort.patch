@@ -1,0 +1,293 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index 893f19c..aea08cc 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1116,19 +1116,24 @@ int main(int argc, char *argv[])
+         const QString initialSecondaryPath = activeTab && !activeTab->secondaryCurrentPath().isEmpty()
+             ? activeTab->secondaryCurrentPath() : initialPrimaryPath;
+ 
++        const auto foldersFirst = [config](const QString &path) { return config->folderSortFoldersFirst(path); };
+         auto *fsModel = new FileSystemModel(w);
++        fsModel->setFoldersFirstForPath(foldersFirst);
+         fsModel->setShowHidden(config->showHidden());
+         fsModel->setHiddenLast(config->hiddenLast());
+         fsModel->setRootPath(initialPrimaryPath);
+         auto *splitFsModel = new FileSystemModel(w);
++        splitFsModel->setFoldersFirstForPath(foldersFirst);
+         splitFsModel->setShowHidden(config->showHidden());
+         splitFsModel->setHiddenLast(config->hiddenLast());
+         if (activeTab && activeTab->splitViewEnabled())
+             splitFsModel->setRootPath(initialSecondaryPath);
+         auto *millerParentModel = new FileSystemModel(w);
++        millerParentModel->setFoldersFirstForPath(foldersFirst);
+         millerParentModel->setShowHidden(config->showHidden());
+         millerParentModel->setHiddenLast(config->hiddenLast());
+         auto *millerPreviewModel = new FileSystemModel(w);
++        millerPreviewModel->setFoldersFirstForPath(foldersFirst);
+         millerPreviewModel->setShowHidden(config->showHidden());
+         millerPreviewModel->setHiddenLast(config->hiddenLast());
+         mark("fsModels populated");
+diff --git a/src/models/filesystemmodel.cpp b/src/models/filesystemmodel.cpp
+index fc14b50..82b2b6b 100644
+--- a/src/models/filesystemmodel.cpp
++++ b/src/models/filesystemmodel.cpp
+@@ -1063,6 +1063,19 @@ void FileSystemModel::setHiddenLast(bool last)
+         reload();
+ }
+ 
++void FileSystemModel::setFoldersFirstForPath(std::function<bool(const QString &)> foldersFirst)
++{
++    m_foldersFirstForPath = std::move(foldersFirst);
++}
++
++QDir::SortFlags FileSystemModel::localSortFlags() const
++{
++    auto flags = m_sortFlags;
++    if (m_foldersFirstForPath)
++        flags.setFlag(QDir::DirsFirst, m_foldersFirstForPath(m_rootPath));
++    return flags;
++}
++
+ void FileSystemModel::sortByColumn(const QString &column, bool ascending)
+ {
+     if (m_sortColumn == column && m_sortAscending == ascending)
+@@ -1158,6 +1171,8 @@ void FileSystemModel::reload()
+     // A folder scan still in flight belongs to the previous root; Trash and
+     // remote roots never start one of their own to supersede it.
+     ++m_localReloadGeneration;
++    if (m_localReloadWatcher)
++        m_localReloadWatcher->cancel();
+ 
+     if (isTrashRoot()) {
+         // Trash scan runs gio synchronously already; wrap in the reset.
+@@ -1221,7 +1236,7 @@ static QString suffixOf(const QString &name)
+ 
+ FileSystemModel::LocalReloadResult FileSystemModel::scanLocalEntries(
+     quint64 generation, const QString &rootPath, bool showHidden,
+-    QDir::SortFlags sortFlags, bool hiddenLast)
++    QDir::SortFlags sortFlags, bool hiddenLast, const QPromise<LocalReloadResult> *promise)
+ {
+     LocalReloadResult result;
+     result.generation = generation;
+@@ -1230,8 +1245,9 @@ FileSystemModel::LocalReloadResult FileSystemModel::scanLocalEntries(
+ 
+     const int sortBy = sortFlags & QDir::SortByMask;
+     const bool wantStat = sortBy == QDir::Size || sortBy == QDir::Time;
+-    result.entries = readLocalEntries(rootPath, showHidden, wantStat, &result.error);
+-    sortEntries(result.entries, sortFlags, hiddenLast);
++    result.entries = readLocalEntries(rootPath, showHidden, wantStat, &result.error, promise);
++    if (!promise || !promise->isCanceled())
++        sortEntries(result.entries, sortFlags, hiddenLast);
+     return result;
+ }
+ 
+@@ -1244,7 +1260,7 @@ FileSystemModel::LocalReloadResult FileSystemModel::scanLocalEntries(
+ // ordered by size or time.
+ QList<FileSystemModel::Entry> FileSystemModel::readLocalEntries(const QString &rootPath,
+                                                                 bool showHidden, bool wantStat,
+-                                                                int *error)
++                                                                int *error, const QPromise<LocalReloadResult> *promise)
+ {
+     QList<Entry> entries;
+     const QByteArray nativeRoot = QFile::encodeName(rootPath);
+@@ -1261,6 +1277,8 @@ QList<FileSystemModel::Entry> FileSystemModel::readLocalEntries(const QString &r
+     const qsizetype prefix = path.size();
+ 
+     while (struct dirent *e = ::readdir(dir)) {
++        if (promise && promise->isCanceled())
++            break;
+         const char *name = e->d_name;
+         if (name[0] == '.') {
+             if (name[1] == '\0' || (name[1] == '.' && name[2] == '\0'))
+@@ -1371,11 +1389,12 @@ void FileSystemModel::scheduleLocalReload(bool tryDiff)
+     setIsLoading(true);
+     const quint64 gen = ++m_localReloadGeneration;
+     m_localReloadTryDiff = tryDiff;
++    const auto flags = localSortFlags();
+ 
+     if (m_synchronousReload) {
+         // Test mode: run scan inline so rowCount is correct before the
+         // caller moves on.
+-        applyLocalReload(scanLocalEntries(gen, m_rootPath, m_showHidden, m_sortFlags, m_hiddenLast),
++        applyLocalReload(scanLocalEntries(gen, m_rootPath, m_showHidden, flags, m_hiddenLast),
+                          tryDiff);
+         return;
+     }
+@@ -1385,16 +1404,25 @@ void FileSystemModel::scheduleLocalReload(bool tryDiff)
+         connect(m_localReloadWatcher, &QFutureWatcherBase::finished, this, [this]() {
+             if (!m_localReloadWatcher)
+                 return;
++            auto future = m_localReloadWatcher->future();
++            if (future.isCanceled() || !future.isFinished() || !future.resultCount())
++                return;
+             // takeResult, not result(): result() hands back a copy and the
+             // future keeps its own until the next scan, so the entry list
+             // was held twice and the first write to m_entries detached it
+             // into a second full copy (2.4 MB per 10k files).
+-            applyLocalReload(m_localReloadWatcher->future().takeResult(), m_localReloadTryDiff);
++            applyLocalReload(future.takeResult(), m_localReloadTryDiff);
+         });
++    } else {
++        m_localReloadWatcher->cancel();
+     }
+ 
+-    auto future = QtConcurrent::run(&FileSystemModel::scanLocalEntries,
+-                                    gen, m_rootPath, m_showHidden, m_sortFlags, m_hiddenLast);
++    auto future = QtConcurrent::run([gen, path = m_rootPath, hidden = m_showHidden, flags,
++                                     hiddenLast = m_hiddenLast](QPromise<LocalReloadResult> &promise) {
++        auto result = scanLocalEntries(gen, path, hidden, flags, hiddenLast, &promise);
++        if (!promise.isCanceled())
++            promise.addResult(std::move(result));
++    });
+     m_localReloadWatcher->setFuture(future);
+ }
+ 
+@@ -1403,7 +1431,7 @@ void FileSystemModel::cancelLocalReload()
+     if (!m_localReloadWatcher)
+         return;
+     m_localReloadWatcher->disconnect(this);
+-    m_localReloadWatcher->waitForFinished();
++    m_localReloadWatcher->cancel();
+     setIsLoading(false);
+ }
+ 
+@@ -1641,7 +1669,7 @@ QList<FileSystemModel::Entry> FileSystemModel::currentLocalEntries() const
+     // syscall + QFileInfo construction: derived fields (icon name,
+     // mime-backed type, locale-formatted date, permission text) populate
+     // lazily on first data() request for each row.
+-    return scanLocalEntries(m_localReloadGeneration, m_rootPath, m_showHidden, m_sortFlags, m_hiddenLast).entries;
++    return scanLocalEntries(m_localReloadGeneration, m_rootPath, m_showHidden, localSortFlags(), m_hiddenLast).entries;
+ }
+ 
+ FileSystemModel::Entry FileSystemModel::entryFromInfo(const QFileInfo &info, bool statted)
+diff --git a/src/models/filesystemmodel.h b/src/models/filesystemmodel.h
+index d15c0d2..67dbbf3 100644
+--- a/src/models/filesystemmodel.h
++++ b/src/models/filesystemmodel.h
+@@ -6,6 +6,7 @@
+ #include <QFileInfo>
+ #include <QStorageInfo>
+ #include <QFutureWatcher>
++#include <QPromise>
+ #include <QDir>
+ #include <QList>
+ #include <QProcess>
+@@ -14,6 +15,7 @@
+ #include <QVariantList>
+ #include <QVariantMap>
+ #include <limits>
++#include <functional>
+ #include <memory>
+ 
+ class GitStatusService;
+@@ -83,6 +85,7 @@ public:
+ 
+     Q_INVOKABLE void setRootPath(const QString &path);
+     void setHiddenLast(bool last);
++    void setFoldersFirstForPath(std::function<bool(const QString &)> foldersFirst);
+     Q_INVOKABLE void setShowHidden(bool show);
+     Q_INVOKABLE QString filePath(int row) const;
+     Q_INVOKABLE bool isDir(int row) const;
+@@ -167,8 +170,6 @@ private:
+         mutable std::shared_ptr<Details> details;
+     };
+     static Entry entryFromInfo(const QFileInfo &info, bool statted);
+-    static QList<Entry> readLocalEntries(const QString &rootPath, bool showHidden, bool wantStat,
+-                                         int *error = nullptr);
+     static void sortEntries(QList<Entry> &entries, QDir::SortFlags flags, bool hiddenLast = false);
+     static QVariantMap countFolderItems(const QStringList &paths);
+     void ensureStat(const Entry &entry, const QFileInfo &info) const;
+@@ -185,6 +186,9 @@ private:
+         int error = 0;   // errno from opening the folder
+     };
+ 
++    static QList<Entry> readLocalEntries(const QString &rootPath, bool showHidden, bool wantStat,
++                                         int *error, const QPromise<LocalReloadResult> *promise);
++    QDir::SortFlags localSortFlags() const;
+     void ensurePopulated(const Entry &entry) const;
+ 
+     void reload();
+@@ -205,7 +209,8 @@ private:
+                                               const QString &rootPath,
+                                               bool showHidden,
+                                               QDir::SortFlags sortFlags,
+-                                              bool hiddenLast);
++                                              bool hiddenLast,
++                                              const QPromise<LocalReloadResult> *promise = nullptr);
+     QList<Entry> currentLocalEntries() const;
+     void updateLocalCounts();
+     bool applyLocalDiff(const QList<Entry> &newEntries);
+@@ -241,6 +246,7 @@ private:
+     QFileSystemWatcher m_watcher;
+     QTimer m_refreshDebounce;
+     QDir::SortFlags m_sortFlags = QDir::Name | QDir::DirsFirst | QDir::IgnoreCase;
++    std::function<bool(const QString &)> m_foldersFirstForPath;
+     QString m_sortColumn = "name";
+     bool m_sortAscending = true;
+     bool m_isLoading = false;
+diff --git a/src/services/configmanager.cpp b/src/services/configmanager.cpp
+index 8d18aad..bf0c637 100644
+--- a/src/services/configmanager.cpp
++++ b/src/services/configmanager.cpp
+@@ -1607,6 +1607,7 @@ void ConfigManager::loadFolderSort()
+         m_folderSort.insert(path, QVariantMap{
+             {QStringLiteral("by"), entry.value(QStringLiteral("by")).toString(QStringLiteral("name"))},
+             {QStringLiteral("ascending"), entry.value(QStringLiteral("ascending")).toBool(true)},
++            {QStringLiteral("foldersFirst"), entry.value(QStringLiteral("foldersFirst")).toBool(true)},
+         });
+     }
+ 
+@@ -1618,10 +1619,13 @@ void ConfigManager::saveFolderSort() const
+ {
+     QJsonObject obj;
+     for (auto it = m_folderSort.constBegin(); it != m_folderSort.constEnd(); ++it) {
+-        obj.insert(it.key(), QJsonObject{
++        QJsonObject entry{
+             {QStringLiteral("by"), it.value().value(QStringLiteral("by")).toString()},
+             {QStringLiteral("ascending"), it.value().value(QStringLiteral("ascending")).toBool()},
+-        });
++        };
++        if (!it.value().value(QStringLiteral("foldersFirst"), true).toBool())
++            entry.insert(QStringLiteral("foldersFirst"), false);
++        obj.insert(it.key(), entry);
+     }
+ 
+     QSaveFile f(folderSortStorePath());
+@@ -1645,16 +1649,21 @@ bool ConfigManager::folderSortAscending(const QString &path) const
+     return m_sortAscending;
+ }
+ 
++bool ConfigManager::folderSortFoldersFirst(const QString &path) const
++{
++    return !m_rememberSortPerFolder
++        || m_folderSort.value(path).value(QStringLiteral("foldersFirst"), true).toBool();
++}
++
+ void ConfigManager::setFolderSort(const QString &path, const QString &sortBy,
+                                   bool ascending)
+ {
+     if (path.isEmpty())
+         return;
+ 
+-    m_folderSort.insert(path, QVariantMap{
+-        {QStringLiteral("by"), sortBy},
+-        {QStringLiteral("ascending"), ascending},
+-    });
++    auto &entry = m_folderSort[path];
++    entry.insert(QStringLiteral("by"), sortBy);
++    entry.insert(QStringLiteral("ascending"), ascending);
+     saveFolderSort();
+ }
+ 
+diff --git a/src/services/configmanager.h b/src/services/configmanager.h
+index ae4f76d..5b86f87 100644
+--- a/src/services/configmanager.h
++++ b/src/services/configmanager.h
+@@ -174,6 +174,7 @@ public:
+     // no stored entry.
+     Q_INVOKABLE QString folderSortBy(const QString &path) const;
+     Q_INVOKABLE bool folderSortAscending(const QString &path) const;
++    bool folderSortFoldersFirst(const QString &path) const;
+     Q_INVOKABLE void setFolderSort(const QString &path, const QString &sortBy,
+                                    bool ascending);
+     Q_INVOKABLE void saveShortcuts(const QVariantMap &shortcuts);

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Keep static VRR desktops/browsers refreshing; leave fullscreen games in control.
+"""Keep static VRR desktops and media viewers refreshing; leave games in control.
 
 Read-only Hyprland IPC. Snapshot on startup and socket2 events, never poll hyprctl
 or change monitor modes. The pixel worker is removed, not merely occluded, when
-a fullscreen application other than a browser is visible on its output.
+a fullscreen application other than a browser or messenger is visible on its output.
 """
 import argparse
 import json
@@ -25,9 +25,10 @@ EVENTS = {
     "closewindow", "openwindow", "moveworkspace", "moveworkspacev2", "dpms",
 }
 
-STATIC_FULLSCREEN_BROWSERS = re.compile(
+STATIC_FULLSCREEN_APPS = re.compile(
     r"^(?:org\.chromium\.)?(?:thorium(?:-browser)?|chromium(?:-browser)?|google-chrome.*|"
-    r"firefox|librewolf|zen(?:-browser)?)$", re.IGNORECASE)
+    r"firefox|librewolf|zen(?:-browser)?|com\.ayugram\.desktop|ayugramdesktop|ayugram|"
+    r"org\.telegram\.desktop|telegramdesktop|telegram-desktop)$", re.IGNORECASE)
 
 
 def workspace_key(workspace):
@@ -60,9 +61,9 @@ def desktop_outputs(monitors, clients, output_filter=None):
             and workspace_key(client.get("workspace", {})) in visible
             and client.get("mapped", True) and not client.get("hidden", False)
             and int(client.get("fullscreen", 0)) & 2
-            # A fullscreen test page can be completely static. Suspending the
-            # guard there reintroduces idle VRR flicker despite the desktop fix.
-            and not STATIC_FULLSCREEN_BROWSERS.fullmatch(client.get("class", ""))
+            # Browsers and messenger photo viewers can be completely static.
+            # Keep protecting them through map/title/fullscreen transitions.
+            and not STATIC_FULLSCREEN_APPS.fullmatch(client.get("class", ""))
             for client in clients
         )
         if not fullscreen:

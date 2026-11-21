@@ -8,12 +8,16 @@ import qs.services
 
 Item {
     id: root
+    property real flowOpacity: 1
+    property bool flowClipped: false
+    readonly property real visualOffsetScale: flowClipped ? 0 : offsetScale
 
     required property ShellScreen screen
     required property ScreenState screenState
     required property bool sidebarOrSessionVisible
 
     property bool hovered
+    readonly property bool onLeft: Config.osd.side === OsdSide.Left
     readonly property Brightness.Monitor monitor: Brightness.getMonitorForScreen(root.screen)
     readonly property bool shouldBeActive: screenState.osd && Config.osd.enabled && !(screenState.utilities && Config.utilities.enabled)
     property real offsetScale: shouldBeActive ? 0 : 1
@@ -39,13 +43,17 @@ Item {
     }
 
     visible: offsetScale < 1
-    anchors.rightMargin: (-implicitWidth - 5 - sidebarOffset) * offsetScale
+    // Keep side changes free of competing anchors and slide the original
+    // wrapper only when the liquid mask does not own the reveal.
+    x: root.onLeft
+        ? (-root.implicitWidth - 5) * root.visualOffsetScale
+        : (parent?.width ?? 0) - root.width + (root.implicitWidth + 5 + root.sidebarOffset) * root.visualOffsetScale
     implicitWidth: content.implicitWidth
     implicitHeight: content.implicitHeight
-    opacity: 1 - offsetScale
+    opacity: flowClipped ? 1 : (1 - offsetScale) * flowOpacity
 
     Behavior on offsetScale {
-        Anim {}
+        Anim { bounded: true }
     }
 
     Connections {

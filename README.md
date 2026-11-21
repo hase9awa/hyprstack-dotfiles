@@ -3,9 +3,9 @@
 # Hyprstack dotfiles
 
 Мои настройки [Hyprstack](https://github.com/hase9awa/hyprstack-shell) для
-CachyOS, Hyprland 0.57.1 и NVIDIA RTX 3060 Ti.
+CachyOS, Hyprland 0.57.2 и NVIDIA RTX 3060 Ti.
 
-Снимок обновлён **10.11.2026** для **Hyprstack 1.4.7**.
+Снимок обновлён **21.11.2026** для **Hyprstack 1.5.2**.
 
 | Монитор | Режим | Автозапуск |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ EasyEffects и Discord при автозапуске ожидают готовн
 ## Восстановление
 
 Сначала установите [основную оболочку](https://github.com/hase9awa/hyprstack-shell)
-версии **1.4.7** или новее и приложения. Версии зависимостей —
+версии **1.5.2** или новее и приложения. Версии зависимостей —
 в [packages/versions.txt](packages/versions.txt), фактически используемая версия
 локального Quickshell — в [packages/runtime.txt](packages/runtime.txt).
 HDR-модуль собирается под установленный Hyprland; нужны Make, C++23 и заголовки
@@ -77,6 +77,30 @@ sudo systemctl enable --now hyprstack-benq-75hz.service
 Локальная сборка Quickshell и бинарный HDR-модуль не включены. Патч обнаружения
 значков и указания по сборке Quickshell сохранены в
 [основном репозитории](https://github.com/hase9awa/hyprstack-shell/blob/main/MAINTENANCE.md#диагностика).
+
+## HyprFM и Downloads
+
+Win+E запускает локальный HyprFM. В HyprFM и файловом диалоге Hyprstack
+файлы и папки в Downloads сортируются вместе по дате изменения. Снимок
+сохраняет настройки для `~/Downloads` и `/mnt/HDD/Downloads`.
+
+После копирования dotfiles установите пакет HyprFM, чтобы получить темы и
+ресурсы в `/usr/share/hyprfm`. Соберите локальную версию с патчем сортировки.
+Для встроенного терминала нужен Zig 0.17.
+
+```bash
+git clone --recurse-submodules https://github.com/soyeb-jim285/hyprfm.git
+git -C hyprfm checkout --detach 21dcdc35bcac0b3b98eb5e547dc5344b6afed973
+git -C hyprfm submodule update --init --recursive
+git -C hyprfm apply "$HOME/.local/share/hyprfm-local/folder-sort.patch"
+cmake -S hyprfm -B hyprfm/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHYPRFM_TERMINAL=ON
+cmake --build hyprfm/build --target hyprfm --parallel 2
+hyprfm_local="$HOME/.local/share/hyprfm-local"
+install -Dm755 hyprfm/build/src/hyprfm "$hyprfm_local/bin/hyprfm"
+mkdir -p "$HOME/.local/bin" "$hyprfm_local/share"
+ln -sfn ../share/hyprfm-local/bin/hyprfm "$HOME/.local/bin/hyprfm"
+ln -sfn /usr/share/hyprfm "$hyprfm_local/share/hyprfm"
+```
 
 ## Лицензии
 

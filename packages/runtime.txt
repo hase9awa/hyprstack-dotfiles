@@ -1,5 +1,6 @@
-Hyprstack 1.4.7
-Hyprland v0.57.1
+Hyprstack 1.5.2
+Hyprland v0.57.2
 Quickshell 0.3.1 (revision 11ca60be22b063478ed9586ca1d7f92f0f261caf, distributed by Unset)
 HDR reference plugin 1.2 (source included; rebuild for the installed Hyprland ABI)
 Quickshell uses the local Qt 6.12 runtime; its executable is not included.
+HyprFM 21dcdc35bcac0b3b98eb5e547dc5344b6afed973 with the local folder-sort patch

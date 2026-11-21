@@ -22,6 +22,7 @@ pcall(function()
 end)
 
 -- BEGIN HYPRSTACK VRR GUARD
--- Keep this VRR desktop refreshing even when clients stop updating.
-hl.config({ cursor = { no_break_fs_vrr = 1, min_refresh_rate = 60 } }); hl.layer_rule({ match = { namespace = "^hyprstack-vrr-guard$" }, no_anim = true })
+-- Keep static VRR desktops refreshing; video cursor movement stays responsive.
+-- Auto restricts the cursor frame limiter to games, not fullscreen browser video.
+hl.config({ cursor = { no_break_fs_vrr = 2, min_refresh_rate = 60 } }); hl.layer_rule({ match = { namespace = "^hyprstack-vrr-guard$" }, no_anim = true })
 -- END HYPRSTACK VRR GUARD

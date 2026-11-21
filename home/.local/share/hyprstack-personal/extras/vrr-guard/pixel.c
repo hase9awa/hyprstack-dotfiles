@@ -2,7 +2,8 @@
  * Adapted from DonFlymoor/FlickrFree, commit 3356907523ade96db948ed99fd9774a73c3b6e77.
  * Copyright (c) 2026 donf. See LICENSE.flickrfree.
  * A transparent, unfocusable 1-pixel surface, paced by Wayland frame callbacks.
- * The Hyprland supervisor removes it on fullscreen and detected output changes.
+ * Overlay remains visible to the compositor above fullscreen photos/video.
+ * The supervisor removes it for fullscreen games and detected output changes.
  */
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
@@ -248,7 +249,7 @@ int main(int argc, char **argv) {
     }
     a.surface = wl_compositor_create_surface(a.compositor);
     a.layer = zwlr_layer_shell_v1_get_layer_surface(a.shell, a.surface, a.target->resource,
-              ZWLR_LAYER_SHELL_V1_LAYER_TOP, "hyprstack-vrr-guard");
+              ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "hyprstack-vrr-guard");
     zwlr_layer_surface_v1_add_listener(a.layer, &layer_listener, &a);
     zwlr_layer_surface_v1_set_size(a.layer, 1, 1);
     zwlr_layer_surface_v1_set_anchor(a.layer, ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM |

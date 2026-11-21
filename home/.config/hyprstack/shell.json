@@ -1,5 +1,9 @@
 {
     "appearance": {
+        "anim": {
+            "shellPreset": "goop",
+            "windowPreset": "default"
+        },
         "scale": 1,
         "themeSync": {
             "enabled": true
@@ -155,6 +159,9 @@
     },
     "general": {
         "apps": {
+            "explorer": [
+                "hyprfm"
+            ],
             "terminal": [
                 "kitty"
             ]
