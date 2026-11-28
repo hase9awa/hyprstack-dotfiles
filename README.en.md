@@ -5,7 +5,7 @@
 My [Hyprstack](https://github.com/hase9awa/hyprstack-shell) configuration for
 CachyOS, Hyprland 0.57.2 and an NVIDIA RTX 3060 Ti.
 
-Snapshot updated on **2026-11-21** for **Hyprstack 1.5.2**.
+Snapshot updated on **2026-11-28** for **Hyprstack 1.5.4**.
 
 | Display | Mode | Autostart |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ icons are available after login.
 
 ## Restore
 
-Install the [base shell](https://github.com/hase9awa/hyprstack-shell) **1.5.2** or newer
+Install the [base shell](https://github.com/hase9awa/hyprstack-shell) **1.5.4** or newer
 and applications first. Package versions are listed in
 [packages/versions.txt](packages/versions.txt); the active local Quickshell version
 is recorded in [packages/runtime.txt](packages/runtime.txt).

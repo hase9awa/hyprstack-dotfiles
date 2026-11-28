@@ -5,7 +5,7 @@
 Мои настройки [Hyprstack](https://github.com/hase9awa/hyprstack-shell) для
 CachyOS, Hyprland 0.57.2 и NVIDIA RTX 3060 Ti.
 
-Снимок обновлён **21.11.2026** для **Hyprstack 1.5.2**.
+Снимок обновлён **28.11.2026** для **Hyprstack 1.5.4**.
 
 | Монитор | Режим | Автозапуск |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ EasyEffects и Discord при автозапуске ожидают готовн
 ## Восстановление
 
 Сначала установите [основную оболочку](https://github.com/hase9awa/hyprstack-shell)
-версии **1.5.2** или новее и приложения. Версии зависимостей —
+версии **1.5.4** или новее и приложения. Версии зависимостей —
 в [packages/versions.txt](packages/versions.txt), фактически используемая версия
 локального Quickshell — в [packages/runtime.txt](packages/runtime.txt).
 HDR-модуль собирается под установленный Hyprland; нужны Make, C++23 и заголовки
